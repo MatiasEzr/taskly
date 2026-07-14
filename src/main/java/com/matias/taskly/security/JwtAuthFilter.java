@@ -15,16 +15,10 @@ import org.springframework.web.filter.OncePerRequestFilter;
 import java.io.IOException;
 
 /**
- * Filtro que se ejecuta UNA vez por request (OncePerRequestFilter).
+ * Filtro que revisa el JWT enviado en el header Authorization.
  *
- * Su trabajo es:
- * 1. Leer el header Authorization de cada request
- * 2. Extraer el JWT ("Bearer <token>")
- * 3. Validar el token con JwtService
- * 4. Si es válido, cargar el usuario y autenticarlo en el SecurityContext
- *
- * Spring Security lee el SecurityContext después de este filtro
- * para saber si el usuario está autenticado.
+ * Si el token es válido, registra al usuario como autenticado
+ * dentro del SecurityContext de Spring Security.
  */
 @Component
 public class JwtAuthFilter extends OncePerRequestFilter {
@@ -32,7 +26,8 @@ public class JwtAuthFilter extends OncePerRequestFilter {
     private final JwtService jwtService;
     private final UserDetailsService userDetailsService;
 
-    public JwtAuthFilter(JwtService jwtService, UserDetailsService userDetailsService) {
+    public JwtAuthFilter(JwtService jwtService,
+                         UserDetailsService userDetailsService) {
         this.jwtService = jwtService;
         this.userDetailsService = userDetailsService;
     }
@@ -43,50 +38,81 @@ public class JwtAuthFilter extends OncePerRequestFilter {
                                     FilterChain filterChain)
             throws ServletException, IOException {
 
-        // Leer el header Authorization
+        // Obtiene el valor del header Authorization del request
         String authHeader = request.getHeader("Authorization");
 
-        // Si no hay header o no empieza con "Bearer ", dejamos pasar sin autenticar
-        // Spring Security rechazará el request si el endpoint requiere autenticación
+        /*
+         * Si no existe el header o no contiene un Bearer token,
+         * continúa con los demás filtros sin autenticar al usuario.
+         */
         if (authHeader == null || !authHeader.startsWith("Bearer ")) {
             filterChain.doFilter(request, response);
             return;
         }
 
-        // Extraer el token (quitar el prefijo "Bearer ")
+        // Elimina el prefijo "Bearer " y deja solamente el JWT
         String jwt = authHeader.substring(7);
 
-        // Validar el token antes de intentar extraer el email
+        /*
+         * Verifica que el token tenga una firma válida
+         * y que todavía no haya expirado.
+         */
         if (!jwtService.isTokenValid(jwt)) {
             filterChain.doFilter(request, response);
             return;
         }
 
-        // Extraer el email del token
+        // Extrae del payload del JWT el email del usuario
         String email = jwtService.extractEmail(jwt);
 
-        // Si el email existe y el SecurityContext aún no tiene autenticación
-        if (email != null && SecurityContextHolder.getContext().getAuthentication() == null) {
+        /*
+         * Solo autentica al usuario si el token contiene un email
+         * y todavía no existe una autenticación en el SecurityContext.
+         */
+        if (email != null
+                && SecurityContextHolder.getContext().getAuthentication() == null) {
 
-            // Cargar el usuario desde la BD usando el UserDetailsService
-            UserDetails userDetails = userDetailsService.loadUserByUsername(email);
+            /*
+             * Busca al usuario en la base de datos usando su email
+             * y devuelve la representación que entiende Spring Security.
+             */
+            UserDetails userDetails =
+                    userDetailsService.loadUserByUsername(email);
 
-            // Crear el objeto de autenticación de Spring Security
+            /*
+             * Crea el objeto Authentication que representa
+             * al usuario autenticado dentro de Spring Security.
+             *
+             * principal: datos del usuario
+             * credentials: null porque el JWT ya fue validado
+             * authorities: roles y permisos del usuario
+             */
             UsernamePasswordAuthenticationToken authToken =
                     new UsernamePasswordAuthenticationToken(
                             userDetails,
-                            null,                          // credentials null — ya autenticamos con el JWT
+                            null,
                             userDetails.getAuthorities()
                     );
 
-            authToken.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
+            /*
+             * Agrega información adicional del request,
+             * como la dirección IP y los datos de la sesión.
+             */
+            authToken.setDetails(
+                    new WebAuthenticationDetailsSource()
+                            .buildDetails(request)
+            );
 
-            // Guardar la autenticación en el SecurityContext
-            // A partir de acá Spring Security sabe que el usuario está autenticado
-            SecurityContextHolder.getContext().setAuthentication(authToken);
+            /*
+             * Guarda la autenticación en el SecurityContext.
+             * Desde este punto, Spring Security considera
+             * que el usuario está autenticado.
+             */
+            SecurityContextHolder.getContext()
+                    .setAuthentication(authToken);
         }
 
-        // Continuar con el resto de la filter chain
+        // Continúa con los demás filtros y finalmente con el controller
         filterChain.doFilter(request, response);
     }
 }

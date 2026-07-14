@@ -3,6 +3,7 @@ package com.matias.taskly.security.config;
 import com.matias.taskly.model.User;
 import com.matias.taskly.repository.UserRepository;
 import com.matias.taskly.security.JwtService;
+import com.matias.taskly.service.AuthService;
 import com.matias.taskly.service.UserService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -19,7 +20,7 @@ import java.io.IOException;
 public class OAuth2SuccessHandler extends SimpleUrlAuthenticationSuccessHandler {
 
     private final JwtService jwtService;
-    private final UserService userService;  // cambiás repository por service
+    private final AuthService authService;
 
     @Override
     public void onAuthenticationSuccess(HttpServletRequest request,
@@ -30,7 +31,7 @@ public class OAuth2SuccessHandler extends SimpleUrlAuthenticationSuccessHandler 
         String email    = oAuth2User.getAttribute("email");
         String nickname = oAuth2User.getAttribute("name");
 
-        userService.findOrCreateOAuthUser(email, nickname);
+        authService.findOrCreateOAuthUser(email, nickname);
 
         String token = jwtService.generateToken(email);
         String redirectUrl = "http://localhost:5173/oauth2/callback?token=" + token;
