@@ -99,9 +99,21 @@ public class GlobalExceptionHandler {
         return new ResponseEntity<>(error, HttpStatus.BAD_REQUEST);
     }
 
+    @ExceptionHandler(InvalidTaskDataException.class)
+    public ResponseEntity<ApiError> handleInvalidCredentialsException(InvalidTaskDataException e, HttpServletRequest  request) {
+        ApiError error = new ApiError(
+                "TITLE_NOT_BLANK",
+                e.getMessage(),
+                request.getRequestURI(),
+                Instant.now()
+        );
+
+        return new ResponseEntity<>(error, HttpStatus.BAD_REQUEST);
+    }
+
 
     @ExceptionHandler(TaskNotFoundException.class)
-    public ResponseEntity<ApiError> handleInvalidCredentialsException(TaskNotFoundException e, HttpServletRequest  request) {
+    public ResponseEntity<ApiError> handleTaskNotFoundException(TaskNotFoundException e, HttpServletRequest  request) {
         ApiError error = new ApiError(
                 "TASK_NOT_FOUND",
                 e.getMessage(),
@@ -111,6 +123,23 @@ public class GlobalExceptionHandler {
 
 
         return new ResponseEntity<>(error, HttpStatus.NOT_FOUND);
+    }
+
+    @ExceptionHandler(ExternalApiException.class)
+    public ResponseEntity<ApiError> handleExternalApiException(
+            ExternalApiException ex,
+            HttpServletRequest request
+    ) {
+        ApiError error = new ApiError(
+                "EXTERNAL_API_ERROR",
+                ex.getMessage(),
+                request.getRequestURI(),
+                Instant.now()
+        );
+
+        return ResponseEntity
+                .status(HttpStatus.SERVICE_UNAVAILABLE)
+                .body(error);
     }
 
 
