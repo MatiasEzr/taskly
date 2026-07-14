@@ -1,8 +1,13 @@
 -- =========================
--- INSERT USERS
+-- EXTENSIONS
 -- =========================
 
 CREATE EXTENSION IF NOT EXISTS pgcrypto;
+
+
+-- =========================
+-- INSERT USERS
+-- =========================
 
 INSERT INTO users (
     nickname,
@@ -11,13 +16,14 @@ INSERT INTO users (
     date_of_birth,
     role
 )
-VALUES (
-           'MatiasPro',
-           'matias@example.com',
-           crypt('123456', gen_salt('bf')),
-           '2000-05-10',
-           'USER'
-       ),
+VALUES
+    (
+        'MatiasPro',
+        'matias@example.com',
+        crypt('123456', gen_salt('bf')),
+        '2000-05-10',
+        'USER'
+    ),
     (
         'AnaTorres',
         'ana@example.com',
@@ -26,13 +32,19 @@ VALUES (
         'USER'
     ),
     (
-    'CarlosDev',
-    'carlos@example.com',
-    crypt('123456', gen_salt('bf')),
-    '1999-08-15',
-    'USER'
+        'CarlosDev',
+        'carlos@example.com',
+        crypt('123456', gen_salt('bf')),
+        '1999-08-15',
+        'USER'
+    ),
+    (
+        'TasklyAdmin',
+        'admin@taskly.com',
+        crypt('Admin123!', gen_salt('bf')),
+        '1998-01-01',
+        'ADMIN'
     );
-
 
 
 -- =========================
@@ -40,7 +52,6 @@ VALUES (
 -- =========================
 
 -- user_id = 1 (Matias)
-
 INSERT INTO tasks (
     title,
     description,
@@ -73,10 +84,7 @@ VALUES
         1
     );
 
-
-
 -- user_id = 2 (Ana)
-
 INSERT INTO tasks (
     title,
     description,
@@ -99,10 +107,7 @@ VALUES
         2
     );
 
-
-
 -- user_id = 3 (Carlos)
-
 INSERT INTO tasks (
     title,
     description,

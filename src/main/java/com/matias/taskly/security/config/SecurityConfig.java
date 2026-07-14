@@ -2,6 +2,7 @@ package com.matias.taskly.security.config;
 
 import com.matias.taskly.repository.UserRepository;
 import com.matias.taskly.security.JwtAuthFilter;
+import com.matias.taskly.service.AuthService;
 import com.matias.taskly.service.UserService;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -27,11 +28,13 @@ public class SecurityConfig {
         return new BCryptPasswordEncoder();
     }
 
+    //Implementa loadUserByUsername
     @Bean
-    public UserDetailsService userDetailsService(UserService userService) {
+    public UserDetailsService userDetailsService(AuthService authService) {
         // Busca el usuario por email al autenticar — email es el identificador único
-        return userService::findByEmail;
+        return authService::findByEmail;
     }
+
 
     @Bean
     public SecurityFilterChain filterChain(HttpSecurity http,
@@ -47,12 +50,8 @@ public class SecurityConfig {
                         .sessionCreationPolicy(SessionCreationPolicy.STATELESS)
                 )
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers(
-                                "/auth/login",
-                                "/auth/register",
-                                "/oauth2/**",
-                                "/login/oauth2/**"
-                        ).permitAll()
+                        .requestMatchers("/auth/**").permitAll()
+                        .requestMatchers("/admin/**").hasRole("ADMIN")
                         .anyRequest().authenticated()
                 )
                 .oauth2Login(oauth2 -> oauth2
