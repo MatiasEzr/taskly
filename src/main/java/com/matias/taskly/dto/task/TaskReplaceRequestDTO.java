@@ -8,7 +8,7 @@ import jakarta.validation.constraints.Size;
 
 import java.time.LocalDateTime;
 
-public record TaskUpdateRequestDTO(
+public record TaskReplaceRequestDTO(
         @NotBlank String title,
         @Size(max = 255) String description,
         @NotNull Priority priority,

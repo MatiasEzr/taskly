@@ -10,10 +10,10 @@ import com.matias.taskly.repository.UserRepository;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
-import java.util.List;
 
 @Service
 public class TaskService {
@@ -39,13 +39,18 @@ public class TaskService {
      * @return saved task
      * @throws TaskNotFoundException if user does not exist
      */
-    public Task createTask(Task task, Long userId) {
+    public Task createTask(
+            Task task,
+            Long authenticatedUserId
+    ) {
+        User authenticatedUser = userRepository
+                .findById(authenticatedUserId)
+                .orElseThrow(
+                        () -> new UserNotFoundException(authenticatedUserId)
+                );
 
-        // Validate that the user exists before creating the task
-        User user = userRepository.findById(userId)
-                .orElseThrow(() -> new UserNotFoundException(userId));
+        task.setUser(authenticatedUser);
 
-        task.setUser(user);
         return taskRepository.save(task);
     }
 
@@ -69,20 +74,28 @@ public class TaskService {
      * Note:
      * - This method validate task existence.
      *
-     * @param id task identifier
+     * @param userId user identifier
+     * @param taskId task identifier
      */
-    public void deleteTask(Long id) {
+    public void deleteTask(Long userId, Long taskId) {
         // Validate task existence before deleting
-        if (!taskRepository.existsById(id)) {
-            throw new TaskNotFoundException(id);
+        if (!taskRepository.existsByIdAndUser_Id(taskId, userId)) {
+            throw new TaskNotFoundException(taskId);
         }
 
-        taskRepository.deleteById(id);
+        taskRepository.deleteByIdAndUser_Id(taskId, userId);
     }
 
 
-    public Task setCompleted(Long taskId, Boolean completed) {
-        Task task = findTaskById(taskId);
+    public Task setCompleted(
+            Long taskId,
+            Boolean completed,
+            Long authenticatedUserId
+    ) {
+        Task task = findOwnedTask(
+                taskId,
+                authenticatedUserId
+        );
 
         task.setCompleted(completed);
 
@@ -101,13 +114,14 @@ public class TaskService {
      * Business rule:
      * - The task must exist.
      *
-     * @param id task identifier
+     * @param authenticatedUserId user identifier
+     * @param taskId task identifier
      * @return found task
      * @throws TaskNotFoundException if task does not exist
      */
-    public Task findTaskById(Long id) {
-        return taskRepository.findById(id)
-                .orElseThrow(() -> new TaskNotFoundException(id));
+    public Task findOwnedTask(Long authenticatedUserId, Long taskId) {
+        return taskRepository.findByIdAndUser_Id(taskId, authenticatedUserId)
+                .orElseThrow(() -> new TaskNotFoundException(taskId));
     }
 
 
@@ -123,6 +137,7 @@ public class TaskService {
      * @return paginated tasks from user id
      * @throws UserNotFoundException if user does not exist
      */
+
     public Page<Task> findTasksByUserId(Long userId, int page) {
 
         userRepository.findById(userId)
@@ -135,7 +150,7 @@ public class TaskService {
                 taskProperties.getPageSize()
         );
 
-        return taskRepository.findByUserId(userId, pageable);
+        return taskRepository.findByUser_Id(userId, pageable);
     }
 
 
