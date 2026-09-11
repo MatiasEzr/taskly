@@ -1,91 +1,128 @@
 package com.matias.taskly.service;
 
 import com.matias.taskly.exceptions.ExistEmailException;
-import com.matias.taskly.exceptions.InvalidCredentialsException;
-import com.matias.taskly.exceptions.UserNotFoundException;
 import com.matias.taskly.model.User;
 import com.matias.taskly.repository.UserRepository;
-import org.springframework.security.access.prepost.PreAuthorize;
+import com.matias.taskly.security.userdetails.SecurityUser;
+import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+
+import java.util.UUID;
 
 @Service
 public class AuthService {
 
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
+    private final AuthenticationManager authenticationManager;
 
-    public AuthService(UserRepository userRepository, PasswordEncoder passwordEncoder) {
+    public AuthService(
+            UserRepository userRepository,
+            PasswordEncoder passwordEncoder,
+            AuthenticationManager authenticationManager
+    ) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
+        this.authenticationManager = authenticationManager;
     }
 
     /**
-     * Valida las credenciales del usuario para el login.
+     * Authenticates an email/password login through Spring Security.
      *
-     * No genera el JWT acá — esa responsabilidad es del Controller.
-     * El Service solo verifica que el usuario exista y que el password coincida.
-     *
-     * Nota: usamos passwordEncoder.matches() y NO .equals()
-     * porque el password en la BD es un hash BCrypt — nunca texto plano.
+     * AuthService starts the authentication, but it no longer checks
+     * the password manually. AuthenticationManager delegates that job
+     * to the configured AuthenticationProvider.
      */
-    public User loginUser(String email, String password) {
+    public User loginUser(
+            String email,
+            String password
+    ) {
+        Authentication request =
+                UsernamePasswordAuthenticationToken
+                        .unauthenticated(email, password);
 
-        // Si el usuario no existe → lanza UserNotFoundException → GlobalExceptionHandler devuelve 404
-        User user = findByEmail(email);
+        Authentication result =
+                authenticationManager.authenticate(request);
 
-        // BCrypt compara el password plano del request contra el hash almacenado en la BD
-        // .equals() nunca funcionaría porque el hash cambia con cada encode
-        if (!passwordEncoder.matches(password, user.getPassword())) {
-            throw new InvalidCredentialsException();
-        }
+        SecurityUser principal =
+                (SecurityUser) result.getPrincipal();
 
-        return user;
+        return principal.getUser();
     }
 
     /**
-     * Registra un nuevo usuario aplicando BCrypt a la contraseña.
+     * Creates a local Taskly account.
+     *
+     * PasswordEncoder is needed here because passwords must be hashed
+     * before they are persisted in the database.
      */
     public User registerUser(User user) {
 
-        // Si ya existe el email, lanzamos la excepción
-        if (userRepository.findByEmail(user.getEmail()).isPresent()) {
+        if (userRepository.existsByEmail(user.getEmail())) {
             throw new ExistEmailException(user.getEmail());
         }
 
-        // Encriptamos el password plano antes de guardar en la BD
-        user.setPassword(passwordEncoder.encode(user.getPassword()));
+        user.setPassword(
+                passwordEncoder.encode(user.getPassword())
+        );
 
         return userRepository.save(user);
     }
 
-    public User findByEmail(String email) {
-        // Si el usuario no existe → lanza UserNotFoundException → GlobalExceptionHandler devuelve 404
-        User user = userRepository.findByEmail(email)
-                .orElseThrow(() -> new UserNotFoundException("Usuario no encontrado: " + email));
-
-        return user;
+    /**
+     * Finds the local account associated with Google OAuth2
+     * or creates one the first time that email logs in.
+     *
+     * OAuth users receive a random encoded password because they did
+     * not choose a local password and authentication is handled by Google.
+     */
+    public User findOrCreateOAuthUser(
+            String email,
+            String nickname
+    ) {
+        return userRepository
+                .findByEmail(email)
+                .orElseGet(
+                        () -> createOAuthUser(
+                                email,
+                                nickname
+                        )
+                );
     }
 
+    /**
+     * Creates the local User required to represent a new OAuth2 account.
+     *
+     * This is separated from findOrCreateOAuthUser only to keep the
+     * main flow easy to read.
+     */
+    private User createOAuthUser(
+            String email,
+            String nickname
+    ) {
+        User user = new User();
 
-    public User findOrCreateOAuthUser(String email, String nickname) {
-        return userRepository.findByEmail(email)
-                .orElseGet(() -> {
-                    User newUser = new User();
-                    newUser.setEmail(email);
-                    newUser.setNickname(nickname);
-                    newUser.setPassword("");  // usuario OAuth no tiene contraseña local
-                    // seteá los demás campos obligatorios que tenga tu entidad User
-                    return userRepository.save(newUser);
-                });
+        user.setEmail(email);
+
+        user.setNickname(
+                nickname != null && !nickname.isBlank()
+                        ? nickname
+                        : email
+        );
+
+        /*
+         * The OAuth user does not know this password.
+         * We store a valid BCrypt value instead of an empty password.
+         */
+        user.setPassword(
+                passwordEncoder.encode(
+                        UUID.randomUUID().toString()
+                )
+        );
+
+        return userRepository.save(user);
     }
-
-    @PreAuthorize("hasRole('ADMIN')")
-    public void deleteUser(String email){
-
-        User user = findByEmail(email); //findByEmail() ya lanza excepción si no existe
-
-        userRepository.delete(user);
-    }
-
 }
