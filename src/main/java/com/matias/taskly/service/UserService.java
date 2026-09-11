@@ -6,65 +6,64 @@ import com.matias.taskly.model.User;
 import com.matias.taskly.repository.UserRepository;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
-
-import javax.management.relation.Role;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class UserService {
 
-
-
     private final UserRepository userRepository;
 
-    //Tiene la configuracion de cuantas entidades por página se deben devolver en la paginación
+    /*
+     * Currently TaskProperties contains the configured page size.
+     *
+     * Later it would be cleaner to move this value to a shared
+     * pagination configuration if both Users and Tasks use it.
+     */
     private final TaskProperties taskProperties;
 
-
-    public UserService(UserRepository userRepository, TaskProperties taskProperties) {
+    public UserService(
+            UserRepository userRepository,
+            TaskProperties taskProperties
+    ) {
         this.userRepository = userRepository;
         this.taskProperties = taskProperties;
     }
 
-
-
-    //Este metodo es usable tanto por user autenticado como por admin
-    public User findUserById(Long userId) {
-        return userRepository.findById(userId)
-                .orElseThrow(() -> new UserNotFoundException(userId));
-    }
-
-
-    @PreAuthorize("hasRole('ADMIN')")
-    public void disableUser(Long userId) {
-        // ...
-    }
-
-    @PreAuthorize("hasRole('ADMIN')")
-    public void assignRole(Long userId, Role role) {
-        // ...
-    }
-
-    /*
-     * Devuelve una página de usuarios.
-     * Solo puede ejecutarlo un administrador.
+    /**
+     * Finds any User by id.
+     *
+     * The Service does not care whether the caller is:
+     * - the authenticated user,
+     * - an administrator,
+     * - another internal service.
+     *
+     * Authorization belongs elsewhere.
      */
-    public Page<User> findAllUsersForAdmin(int page) {
+    @Transactional(readOnly = true)
+    public User findUserById(Long userId) {
+        return userRepository
+                .findById(userId)
+                .orElseThrow(
+                        () -> new UserNotFoundException(userId)
+                );
+    }
 
-        // Si llega una página negativa, utiliza la primera página.
+    /**
+     * Returns a paginated list of users.
+     *
+     * Authorization is handled by the endpoint that exposes
+     * this operation.
+     */
+    @Transactional(readOnly = true)
+    public Page<User> findAllUsers(int page) {
         int safePage = Math.max(page, 0);
 
-        // Indica qué página buscar y cuántos usuarios debe contener.
-        PageRequest pageRequest = PageRequest.of(safePage, taskProperties.getPageSize());
+        PageRequest pageRequest = PageRequest.of(
+                safePage,
+                taskProperties.getPageSize()
+        );
 
-        // Ejecuta la consulta y devuelve los usuarios junto con
-        // la información de paginación.
         return userRepository.findAll(pageRequest);
     }
-
-
-
-
-
 }

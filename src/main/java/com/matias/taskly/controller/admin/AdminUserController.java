@@ -6,42 +6,50 @@ import com.matias.taskly.model.User;
 import com.matias.taskly.service.UserService;
 import org.springframework.data.domain.Page;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
 @RequestMapping("/admin/users")
+@PreAuthorize("hasRole('ADMIN')")
 public class AdminUserController {
 
+    private final UserService userService;
+    private final UserMapper userMapper;
 
-    UserService userService;
-    UserMapper  userMapper;
-
-    public AdminUserController(UserService userService, UserMapper userMapper) {
+    public AdminUserController(
+            UserService userService,
+            UserMapper userMapper
+    ) {
         this.userService = userService;
         this.userMapper = userMapper;
     }
 
-
+    /**
+     * Returns a paginated list of users.
+     */
     @GetMapping
     public ResponseEntity<Page<UserResponseDTO>> getUsers(
             @RequestParam(defaultValue = "0") int page
     ) {
-        // Obtener una página de entidades User.
-        Page<User> userPage = userService.findAllUsersForAdmin(page);
+        Page<UserResponseDTO> response = userService
+                .findAllUsers(page)
+                .map(userMapper::toUserResponseDTO);
 
-        // Convertir las entidades User en DTO.
-        Page<UserResponseDTO> userDTOPage = userPage.map(userMapper::toUserResponseDTO);
-
-        // Responder con HTTP 200.
-        return ResponseEntity.ok(userDTOPage);
+        return ResponseEntity.ok(response);
     }
 
+    /**
+     * Returns one user by id.
+     */
     @GetMapping("/{userId}")
     public ResponseEntity<UserResponseDTO> getUser(
             @PathVariable Long userId
     ) {
+        User user = userService.findUserById(userId);
+
         return ResponseEntity.ok(
-                userMapper.toUserResponseDTO(userService.findUserById(userId))
+                userMapper.toUserResponseDTO(user)
         );
     }
 }
