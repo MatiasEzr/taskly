@@ -1,39 +1,22 @@
 package com.matias.taskly.security.config;
 
-import com.matias.taskly.repository.UserRepository;
 import com.matias.taskly.security.JwtAuthFilter;
-import com.matias.taskly.service.AuthService;
-import com.matias.taskly.service.UserService;
+import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
-import org.springframework.security.core.userdetails.UserDetailsService;
-import org.springframework.security.core.userdetails.UsernameNotFoundException;
-import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
-import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.web.cors.CorsConfigurationSource;
 
 @Configuration
 @EnableMethodSecurity
-public class SecurityConfig {
+public class WebAuthorizationConfig {
 
-    @Bean
-    public PasswordEncoder passwordEncoder() {
-        // BCrypt hashea el password con salt y múltiples rondas
-        return new BCryptPasswordEncoder();
-    }
 
-    //Implementa loadUserByUsername
-    @Bean
-    public UserDetailsService userDetailsService(AuthService authService) {
-        // Busca el usuario por email al autenticar — email es el identificador único
-        return authService::findByEmail;
-    }
 
 
     @Bean
@@ -65,4 +48,35 @@ public class SecurityConfig {
                 .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class)
                 .build();
     }
+
+
+    /*
+     * Spring Boot normalmente registra automáticamente los beans de tipo Filter
+     * como filtros del Servlet Container.
+     *
+     * Como este JwtAuthFilter queremos agregarlo manualmente a la
+     * SecurityFilterChain con addFilterBefore(), deshabilitamos aquí
+     * su registro automático como Servlet Filter.
+     *
+     * El JwtAuthFilter sigue siendo un bean de Spring, por lo que puede
+     * recibir dependencias y ser inyectado en la configuración de seguridad.
+     *
+     * OncePerRequestFilter no sustituye esta configuración: aunque evita
+     * determinadas ejecuciones repetidas, necesitamos controlar específicamente
+     * dónde se ejecuta el filtro dentro de la SecurityFilterChain.
+     */
+    @Bean
+    public FilterRegistrationBean<JwtAuthFilter> jwtAuthFilterRegistration(
+            JwtAuthFilter jwtAuthFilter
+    ) {
+        FilterRegistrationBean<JwtAuthFilter> registration =
+                new FilterRegistrationBean<>(jwtAuthFilter);
+
+        // Evita el registro automático en el Servlet Container.
+        registration.setEnabled(false);
+
+        return registration;
+    }
+
+
 }
