@@ -2,9 +2,7 @@ package com.matias.taskly.controller;
 
 import com.matias.taskly.dto.user.UserResponseDTO;
 import com.matias.taskly.mapper.UserMapper;
-import com.matias.taskly.model.User;
-import com.matias.taskly.service.UserService;
-import org.springframework.beans.factory.annotation.Autowired;
+import com.matias.taskly.security.userdetails.SecurityUser;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
@@ -13,41 +11,30 @@ import org.springframework.web.bind.annotation.*;
 @RequestMapping("/users")
 public class UserController {
 
-
-    private final UserService userService;
     private final UserMapper userMapper;
 
-    @Autowired
-    public UserController(UserService userService, UserMapper userMapper) {
-        this.userService = userService;
+    public UserController(UserMapper userMapper) {
         this.userMapper = userMapper;
     }
 
     /**
-     * Devuelve los datos del usuario autenticado a partir del JWT.
+     * Returns the currently authenticated Taskly user.
      *
-     * Se usa principalmente después del login con Google OAuth2:
-     * el frontend recibe solo el token en la URL, llama a este endpoint
-     * con ese token en el header Authorization, y obtiene el id, email
-     * y nickname para completar el objeto de usuario en memoria.
-     *
-     * en JwtService — el subject del JWT es el email del usuario.
+     * The JWT filter already loaded SecurityUser into SecurityContext,
+     * so there is no need to query the database again only to know
+     * which user is making this request.
      */
-
     @GetMapping("/me")
     public ResponseEntity<UserResponseDTO> getCurrentUser(
-            @AuthenticationPrincipal User authenticatedUser
+            @AuthenticationPrincipal SecurityUser principal
     ) {
         return ResponseEntity.ok(
-                userMapper.toUserResponseDTO(authenticatedUser)
+                userMapper.toUserResponseDTO(
+                        principal.getUser()
+                )
         );
     }
-
-
-
-
-
-
+}
 
 
 
@@ -58,8 +45,8 @@ public class UserController {
 @AuthenticationPrincipal User authenticatedUser
 Sirve para obtener el usuario que ha sido autenticado en el SecurityContext
 Sus datos han sido cargados gracias a haber definido un UserDetails donde Spring puede buscar en la base de datos el usuario
+    Es mejor usarlo por parametro que iniciar un securityContextHolder.getContext().getAuthentication() porque es más limpio y Spring se encarga de inyectar el usuario autenticado
  */
 
 
 
-}

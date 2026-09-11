@@ -3,7 +3,7 @@ package com.matias.taskly.controller;
 import com.matias.taskly.dto.task.*;
 import com.matias.taskly.mapper.TaskMapper;
 import com.matias.taskly.model.Task;
-import com.matias.taskly.model.User;
+import com.matias.taskly.security.userdetails.SecurityUser;
 import com.matias.taskly.service.TaskService;
 import jakarta.validation.Valid;
 import org.springframework.data.domain.Page;
@@ -12,8 +12,6 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.Map;
-
 @RestController
 @RequestMapping("/tasks")
 public class TaskController {
@@ -21,30 +19,44 @@ public class TaskController {
     private final TaskService taskService;
     private final TaskMapper taskMapper;
 
-    public TaskController(TaskService taskService, TaskMapper taskMapper) {
+    public TaskController(
+            TaskService taskService,
+            TaskMapper taskMapper
+    ) {
         this.taskService = taskService;
         this.taskMapper = taskMapper;
     }
 
     /**
-     * Retrieves a task by its identifier.
+     * Returns one task belonging to the authenticated user.
      */
     @GetMapping("/{taskId}")
-    public ResponseEntity<TaskResponseDTO> getTask(@AuthenticationPrincipal User authenticatedUser, @PathVariable Long taskId) {
-        Task task = taskService.findOwnedTask(authenticatedUser.getId(), taskId);
+    public ResponseEntity<TaskResponseDTO> getTask(
+            @AuthenticationPrincipal SecurityUser principal,
+            @PathVariable Long taskId
+    ) {
+        Task task = taskService.findTaskForUser(
+                getAuthenticatedUserId(principal),
+                taskId
+        );
 
-        return ResponseEntity.ok(taskMapper.toResponseDTO(task));
+        return ResponseEntity.ok(
+                taskMapper.toResponseDTO(task)
+        );
     }
 
-
+    /**
+     * Returns a paginated list of tasks belonging to
+     * the authenticated user.
+     */
     @GetMapping
     public ResponseEntity<Page<TaskResponseDTO>> getMyTasks(
-            @AuthenticationPrincipal User authenticatedUser,
+            @AuthenticationPrincipal SecurityUser principal,
             @RequestParam(defaultValue = "0") int page
     ) {
         Page<TaskResponseDTO> response = taskService
                 .findTasksByUserId(
-                        authenticatedUser.getId(),
+                        getAuthenticatedUserId(principal),
                         page
                 )
                 .map(taskMapper::toResponseDTO);
@@ -52,106 +64,129 @@ public class TaskController {
         return ResponseEntity.ok(response);
     }
 
-
-
     /**
-     * Creates a new task for a user.
-     *
-     * Maps incoming DTO to entity, delegates creation to the service
-     * and returns the persisted task as a response DTO.
-     *
-     * @param dto incoming request data
-     * @return created task with HTTP 201 status
+     * Creates a new task for the authenticated user.
      */
     @PostMapping
-    public ResponseEntity<TaskResponseDTO> createTask(@AuthenticationPrincipal User authenticatedUser, @Valid @RequestBody TaskCreateRequestDTO dto) {
-        Long authenticatedUserId= authenticatedUser.getId();
-        Task createdTask = taskService.createTask(taskMapper.createDtoToEntity(dto), authenticatedUserId);
+    public ResponseEntity<TaskResponseDTO> createTask(
+            @AuthenticationPrincipal SecurityUser principal,
+            @Valid @RequestBody TaskCreateRequestDTO dto
+    ) {
+        Task task = taskMapper.createDtoToEntity(dto);
 
-
+        Task createdTask = taskService.createTask(
+                task,
+                getAuthenticatedUserId(principal)
+        );
 
         return ResponseEntity
                 .status(HttpStatus.CREATED)
                 .body(taskMapper.toResponseDTO(createdTask));
     }
 
-
     /**
-     * Updates an existing task using the fields received in the request body.
+     * Completely replaces the editable fields of a task.
      *
-     * The mapper applies the changes to the existing entity, avoiding direct
-     * exposure of the entity model in the API contract.
+     * Ownership is checked before the mapper modifies the entity.
      */
     @PutMapping("/{taskId}")
     public ResponseEntity<TaskResponseDTO> updateTask(
-            @AuthenticationPrincipal User authenticatedUser,
+            @AuthenticationPrincipal SecurityUser principal,
             @Valid @RequestBody TaskReplaceRequestDTO dto,
             @PathVariable Long taskId
     ) {
-        Task existingTask = taskService.findOwnedTask(authenticatedUser.getId(), taskId);
+        Task existingTask = taskService.findTaskForUser(
+                getAuthenticatedUserId(principal),
+                taskId
+        );
 
-        taskMapper.replaceEntityFromDto(dto, existingTask);
+        taskMapper.replaceEntityFromDto(
+                dto,
+                existingTask
+        );
 
         Task updatedTask = taskService.updateTask(existingTask);
 
-        return ResponseEntity.ok(taskMapper.toResponseDTO(updatedTask));
+        return ResponseEntity.ok(
+                taskMapper.toResponseDTO(updatedTask)
+        );
     }
 
-
     /**
-     * Updates only the completed status of a task.
-     *
-     * Expected request body:
-     * {
-     *   "completed": true
-     * }
+     * Changes only the completed state of a task belonging
+     * to the authenticated user.
      */
     @PatchMapping("/{taskId}/complete")
     public ResponseEntity<TaskResponseDTO> setCompleted(
-            @AuthenticationPrincipal  User authenticatedUser,
+            @AuthenticationPrincipal SecurityUser principal,
             @PathVariable Long taskId,
             @Valid @RequestBody TaskCompletionRequestDTO dto
-            ) {
-        Boolean completed = dto.completed();
-
-        if (completed == null) {
+    ) {
+        if (dto.completed() == null) {
             return ResponseEntity.badRequest().build();
         }
 
-        Task updatedTask = taskService.setCompleted(authenticatedUser.getId(), completed, taskId);
+        Task updatedTask = taskService.setCompleted(
+                getAuthenticatedUserId(principal),
+                taskId,
+                dto.completed()
+        );
 
-        return ResponseEntity.ok(taskMapper.toResponseDTO(updatedTask));
+        return ResponseEntity.ok(
+                taskMapper.toResponseDTO(updatedTask)
+        );
     }
 
+    /**
+     * Partially updates a task belonging to
+     * the authenticated user.
+     */
     @PatchMapping("/{taskId}")
     public ResponseEntity<TaskResponseDTO> patchTask(
-            @AuthenticationPrincipal User authenticatedUser,
+            @AuthenticationPrincipal SecurityUser principal,
             @PathVariable Long taskId,
             @Valid @RequestBody TaskPatchRequestDTO dto
     ) {
-        Task existingTask = taskService.findOwnedTask(authenticatedUser.getId(), taskId);
+        Task existingTask = taskService.findTaskForUser(
+                getAuthenticatedUserId(principal),
+                taskId
+        );
 
-        taskMapper.patchEntityFromDto(dto, existingTask);
+        taskMapper.patchEntityFromDto(
+                dto,
+                existingTask
+        );
 
         Task updatedTask = taskService.updateTask(existingTask);
 
-        return ResponseEntity.ok(taskMapper.toResponseDTO(updatedTask));
+        return ResponseEntity.ok(
+                taskMapper.toResponseDTO(updatedTask)
+        );
     }
 
-
-
     /**
-     * Deletes a task by its identifier.
+     * Deletes one task belonging to the authenticated user.
      */
     @DeleteMapping("/{taskId}")
-    public ResponseEntity<Void> deleteTask(@AuthenticationPrincipal User authenticatedUser, @PathVariable Long taskId) {
-        taskService.deleteTask(authenticatedUser.getId(), taskId);
+    public ResponseEntity<Void> deleteTask(
+            @AuthenticationPrincipal SecurityUser principal,
+            @PathVariable Long taskId
+    ) {
+        taskService.deleteTask(
+                getAuthenticatedUserId(principal),
+                taskId
+        );
 
         return ResponseEntity.noContent().build();
     }
 
-
-
-
-
+    /**
+     * Extracts Taskly's user id from the authenticated principal.
+     *
+     * Controller knows about SecurityUser.
+     * TaskService only receives the user id it needs.
+     */
+    private Long getAuthenticatedUserId(SecurityUser principal) {
+        return principal.getUser().getId();
+    }
 }

@@ -9,9 +9,8 @@ import com.matias.taskly.repository.TaskRepository;
 import com.matias.taskly.repository.UserRepository;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Pageable;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 
@@ -22,79 +21,77 @@ public class TaskService {
     private final UserRepository userRepository;
     private final TaskProperties taskProperties;
 
-    public TaskService(TaskRepository taskRepository, UserRepository userRepository, TaskProperties taskProperties) {
+    public TaskService(
+            TaskRepository taskRepository,
+            UserRepository userRepository,
+            TaskProperties taskProperties
+    ) {
         this.taskRepository = taskRepository;
         this.userRepository = userRepository;
         this.taskProperties = taskProperties;
     }
 
     /**
-     * Creates a new task.
+     * Creates a task for the specified user.
      *
-     * Business rules:
-     * - The associated user must exist.
-     * - We should associate a task with the user
-     *
-     * @param task entity to persist
-     * @return saved task
-     * @throws TaskNotFoundException if user does not exist
+     * The Service does not care whether userId came from:
+     * - the authenticated principal, or
+     * - an administrative operation.
      */
+    @Transactional
     public Task createTask(
             Task task,
-            Long authenticatedUserId
+            Long userId
     ) {
-        User authenticatedUser = userRepository
-                .findById(authenticatedUserId)
-                .orElseThrow(
-                        () -> new UserNotFoundException(authenticatedUserId)
-                );
+        User user = findUserById(userId);
 
-        task.setUser(authenticatedUser);
+        task.setUser(user);
 
         return taskRepository.save(task);
     }
 
     /**
-     * Updates an existing task.
+     * Persists changes made to a previously loaded Task.
      *
-     * Assumption:
-     * - The task was already validated (exists) before calling this method.
-     * - The entity is already modified (e.g., via mapper).
-     *
-     * @param task entity to update
-     * @return updated task
+     * The caller must first load the entity through
+     * findTaskForUser() so ownership has already been validated.
      */
-    public Task updateTask(Task task){
+    @Transactional
+    public Task updateTask(Task task) {
         return taskRepository.save(task);
     }
 
     /**
-     * Deletes a task by id.
-     *
-     * Note:
-     * - This method validate task existence.
-     *
-     * @param userId user identifier
-     * @param taskId task identifier
+     * Deletes a task only when it belongs to the specified user.
      */
-    public void deleteTask(Long userId, Long taskId) {
-        // Validate task existence before deleting
+    @Transactional
+    public void deleteTask(
+            Long userId,
+            Long taskId
+    ) {
         if (!taskRepository.existsByIdAndUser_Id(taskId, userId)) {
             throw new TaskNotFoundException(taskId);
         }
 
-        taskRepository.deleteByIdAndUser_Id(taskId, userId);
+        taskRepository.deleteByIdAndUser_Id(
+                taskId,
+                userId
+        );
     }
 
-
+    /**
+     * Changes the completed state of a task belonging
+     * to the specified user.
+     */
+    @Transactional
     public Task setCompleted(
+            Long userId,
             Long taskId,
-            Boolean completed,
-            Long authenticatedUserId
+            Boolean completed
     ) {
-        Task task = findOwnedTask(
-                taskId,
-                authenticatedUserId
+        Task task = findTaskForUser(
+                userId,
+                taskId
         );
 
         task.setCompleted(completed);
@@ -105,54 +102,65 @@ public class TaskService {
             task.setCompletedAt(null);
         }
 
-        return taskRepository.save(task);
+        /*
+         * The Task was loaded inside this transaction.
+         * JPA dirty checking will persist these modifications.
+         */
+        return task;
     }
 
     /**
-     * Retrieves a task by id.
+     * Finds a task only when it belongs to the specified user.
      *
-     * Business rule:
-     * - The task must exist.
-     *
-     * @param authenticatedUserId user identifier
-     * @param taskId task identifier
-     * @return found task
-     * @throws TaskNotFoundException if task does not exist
+     * Querying by taskId + userId enforces ownership without first
+     * loading a task that belongs to another user.
      */
-    public Task findOwnedTask(Long authenticatedUserId, Long taskId) {
-        return taskRepository.findByIdAndUser_Id(taskId, authenticatedUserId)
-                .orElseThrow(() -> new TaskNotFoundException(taskId));
+    @Transactional(readOnly = true)
+    public Task findTaskForUser(
+            Long userId,
+            Long taskId
+    ) {
+        return taskRepository
+                .findByIdAndUser_Id(taskId, userId)
+                .orElseThrow(
+                        () -> new TaskNotFoundException(taskId)
+                );
     }
 
-
     /**
-     * Gets a paginated page of tasks by user id.
-     *
-     * Business rules:
-     * - The associated user must exist.
-     * - The page size is configured through TaskProperties.
-     *
-     * @param userId user identifier
-     * @param page page number requested by the client
-     * @return paginated tasks from user id
-     * @throws UserNotFoundException if user does not exist
+     * Returns a paginated page of tasks belonging
+     * to the specified user.
      */
-
-    public Page<Task> findTasksByUserId(Long userId, int page) {
-
-        userRepository.findById(userId)
-                .orElseThrow(() -> new UserNotFoundException(userId));
+    @Transactional(readOnly = true)
+    public Page<Task> findTasksByUserId(
+            Long userId,
+            int page
+    ) {
+        if (!userRepository.existsById(userId)) {
+            throw new UserNotFoundException(userId);
+        }
 
         int safePage = Math.max(page, 0);
 
-        Pageable pageable = PageRequest.of(
+        PageRequest pageRequest = PageRequest.of(
                 safePage,
                 taskProperties.getPageSize()
         );
 
-        return taskRepository.findByUser_Id(userId, pageable);
+        return taskRepository.findByUser_Id(
+                userId,
+                pageRequest
+        );
     }
 
-
-
+    /**
+     * Loads a User when the full entity is required.
+     */
+    private User findUserById(Long userId) {
+        return userRepository
+                .findById(userId)
+                .orElseThrow(
+                        () -> new UserNotFoundException(userId)
+                );
+    }
 }
