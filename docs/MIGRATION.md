@@ -2,7 +2,9 @@
 
 ## Estado
 
-Monorepo integrado y validado localmente. La creación y publicación en `MatiasEzr/taskly` están pendientes de autenticar GitHub CLI. La conexión GitHub disponible permite leer los repositorios privados, pero no expone creación de repositorios ni transporte Git autenticado para esta terminal. No se creó ni se publicó el destino durante esta preparación.
+Monorepo integrado y validado localmente. La creación y publicación en `MatiasEzr/taskly` siguen pendientes. Se inició la autenticación de GitHub CLI y el usuario informó haberla autorizado, pero el entorno rechazó el acceso a `https://api.github.com:443` al finalizar el proceso. La terminal no guardó una sesión autenticada. La conexión GitHub disponible permite leer los repositorios privados, pero no expone creación de repositorios ni transporte Git autenticado para esta terminal. No se creó ni se publicó el destino durante esta preparación.
+
+El ZIP de entrega incluye `Publicar-Taskly.ps1`, que recupera el repositorio desde el bundle, verifica archivos e historial, crea el destino privado y publica sin force push desde la computadora del usuario. No requiere reconstruir nuevamente la migración ni modificar los repositorios originales.
 
 ## Orígenes revisados
 
@@ -71,7 +73,7 @@ El escaneo no encontró credenciales; no constituye una garantía absoluta de au
 
 ## Pendientes externos
 
-1. Completar la autenticación interactiva de GitHub CLI como `MatiasEzr`.
+1. Ejecutar `Publicar-Taskly.ps1` desde el ZIP extraído, en un entorno con acceso a GitHub, Git y GitHub CLI. El script solicita autenticación si hace falta y comprueba que la cuenta sea `MatiasEzr`.
 2. Crear `MatiasEzr/taskly` privado y vacío; verificar la privacidad antes del push.
 3. Publicar `main`, `source/backend/main`, `source/frontend/main` y `backend/v1.0`, sin force push.
 4. Verificar las referencias remotas, clonar el destino y ejecutar `scripts/verify-migration.py`.
