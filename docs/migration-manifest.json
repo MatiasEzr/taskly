@@ -1,0 +1,78 @@
+{
+  "sources": {
+    "backend": {
+      "repository": "MatiasEzr/taskly-api",
+      "head": "57caa48e619d5414f81bb458dc9fc5bae23f9006",
+      "commits": [
+        "57caa48e619d5414f81bb458dc9fc5bae23f9006",
+        "11562d782b81820698ed0ec2bfc276047f381dc6",
+        "01b998d1511265e5fbf772b19e42341e0d62c54b",
+        "dbfc021fdd60aa8593335f3a0da1bf271b6467da",
+        "e86fb3fec425418573d1639dc5176ccb7cb0d4de",
+        "2646a09e58de6b66713efac0fc6848d4b8be659e",
+        "9009c07a3fd1b077d593256a8095520237c66068",
+        "bb71950c15df651ef97179cf277e0aade159e6ac",
+        "10de5d9d5f011ecce4dcdddb48797bbc7d5320ac",
+        "32443d92a95a1349f940c43f06b983217c069d3d",
+        "a0db804141ed5234b3ac0ebd43c68c5127f07830",
+        "5ef05e401688a5cfffa293165a9e0487acc84be0",
+        "b92e5c77e4ddf0cdcb222e104a02a64b966c94e3",
+        "4b23b9f61ec929600a1ef1bd875aa1a8c41b2884",
+        "1a974f08b9667a0de9775c03b344e587115d9d8a",
+        "e899f57591014ea75066cf7342a000d00752a99d",
+        "f8ae9493d9470666c043a2dc519b2d45ef37f03a",
+        "2c3125ddf00c6d541600d1d830c89f20a401d3a8",
+        "02ec912508b40539e88f661fa9aed78ee5691ca9",
+        "ca6a0fe51fa9a438480ff41422791ce3296e5430",
+        "a6ede0d727279faccc361b6dacb2edd21c8d85e9",
+        "01c3a794c42d907986f7797286030d44c95507b3",
+        "85c4c9299864ecff2fa6bc0548243488f615a5ee",
+        "8c73132a539124d7eb7af8c00dddf8b2277f41b9",
+        "c5eefbcc1739830fffd9570ff26b0f68e016a732",
+        "45870ba75f3e87afeaa4ec2062fb748e6c8d076b",
+        "0408ea89a590c0126efba1cf3bbd6adbf68d056d",
+        "8503357c539cecfa61919fdb5a4bc3f0d0fd80dc",
+        "f8060380c806e0b3e067c10428a5919348a7218d",
+        "167a3ef77a242d9d1a774d4efc5aa925a2ea223a",
+        "7593efa7c4ba21f520956725d1c0d64e2add4d6a",
+        "2af8e9c783d159ed2314f15842035b5dd0e25b1f",
+        "027aa9cae496ed11146a2982ce246a49c04f7226",
+        "32086a6f737bfcc5bbb0994e40daa7c43614a6f7",
+        "490f11e06de8d2d0f1893fe7d05b5ff581e89d58",
+        "dd17d21c2f4be9fd9d621854a2810ccacc06e08b",
+        "fe2d2afcf26534cb2a99ba66ff998043fceb7fa4",
+        "734798a04f9724f85e26531418e5a5f60c9a616f",
+        "e38ea1cced1843a190b34d6fd64a66803f211d4d",
+        "515e2d46fca1891d4ac71f878b1c295605212522"
+      ]
+    },
+    "frontend": {
+      "repository": "MatiasEzr/taskly-frontend",
+      "head": "4395b736ed0419bc27e5a893222b312f089390eb",
+      "commits": [
+        "4395b736ed0419bc27e5a893222b312f089390eb",
+        "4a452cac80b7fdc55c72a23f0895e5abb3467457",
+        "c7d2692bd5fe931072078fdf706f7a8f138701ae",
+        "165f858ce08293b7f987eb087e6b4d17beb2bd54",
+        "14f581eb7fc107ad2cecf6b1da7ec888ef983842",
+        "17497d4023f2aa05f6b5116f77f18f0b84c9e742",
+        "b1225bf107c30dffeccc5be4b9e0622ee0dce370"
+      ]
+    }
+  },
+  "tag": {
+    "name": "backend/v1.0",
+    "sha": "dbc58dafcc74d3ed5851bd53fde6b739c81df6b1"
+  },
+  "allowed_content_changes": [
+    "backend/.gitignore",
+    "backend/README.md",
+    "frontend/README.md"
+  ],
+  "case_renames": {
+    "src/components/Authscreen.jsx": "src/components/AuthScreen.jsx",
+    "src/components/Deleteconfirm.jsx": "src/components/DeleteConfirm.jsx",
+    "src/components/Taskcard.jsx": "src/components/TaskCard.jsx",
+    "src/components/Taskmodal.jsx": "src/components/TaskModal.jsx"
+  }
+}

@@ -7,7 +7,7 @@ REST API para gestión de tareas personales. Permite registrar usuarios, iniciar
 ## Tecnologías
 
 - Java 21
-- Spring Boot 3.5.11
+- Spring Boot 3.2.5 (versión fijada en `pom.xml`)
 - Spring Data JPA + Hibernate
 - PostgreSQL
 - Maven
@@ -24,7 +24,7 @@ REST API para gestión de tareas personales. Permite registrar usuarios, iniciar
 
 ## Configuración
 
-Creá el archivo `src/main/resources/application.properties` con tus datos locales:
+Desde `backend/`, configurá tus datos locales mediante variables de entorno o un archivo `src/main/resources/application-local.properties`:
 
 ```properties
 spring.datasource.url=jdbc:postgresql://localhost:5432/taskly_db
@@ -34,7 +34,7 @@ spring.jpa.hibernate.ddl-auto=update
 spring.jpa.show-sql=true
 ```
 
-> Este archivo está en `.gitignore` y no se sube al repositorio.
+> `application-local.properties` está en `.gitignore`. El `application.properties` base está versionado y usa variables de entorno para los secretos. Las variables necesarias y el certificado HTTPS local se describen en el [README del monorepo](../README.md).
 
 ---
 
@@ -42,13 +42,13 @@ spring.jpa.show-sql=true
 
 ```bash
 # Clonar el repositorio
-git clone git clone https://github.com/MatiasEzr/taskly-api.git
+git clone https://github.com/MatiasEzr/taskly.git
 
 # Entrar a la carpeta
-cd taskly-api
+cd taskly/backend
 
 # Correr el proyecto
-./mvnw spring-boot:run
+sh ./mvnw spring-boot:run
 ```
 
 La API queda disponible en `https://localhost:8443`
