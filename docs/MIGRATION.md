@@ -1,10 +1,21 @@
 # Migración Taskly — 2026-10-12
 
-## Estado
+## Estado final
 
-Monorepo integrado y validado localmente. La creación y publicación en `MatiasEzr/taskly` siguen pendientes. Se inició la autenticación de GitHub CLI y el usuario informó haberla autorizado, pero el entorno rechazó el acceso a `https://api.github.com:443` al finalizar el proceso. La terminal no guardó una sesión autenticada. La conexión GitHub disponible permite leer los repositorios privados, pero no expone creación de repositorios ni transporte Git autenticado para esta terminal. No se creó ni se publicó el destino durante esta preparación.
+**Migración publicada y verificada.** Repositorio: [MatiasEzr/taskly](https://github.com/MatiasEzr/taskly), privado, activo y con `main` como rama predeterminada.
 
-El ZIP de entrega incluye `Publicar-Taskly.ps1`, que recupera el repositorio desde el bundle, verifica archivos e historial, crea el destino privado y publica sin force push desde la computadora del usuario. No requiere reconstruir nuevamente la migración ni modificar los repositorios originales.
+El usuario ejecutó `Publicar-Taskly.ps1` desde Windows con GitHub CLI autenticado como `MatiasEzr`. La ejecución creó el repositorio privado, publicó las cuatro referencias y clonó el destino desde GitHub para repetir la verificación de archivos e historial. Posteriormente se habilitó el acceso del repositorio nuevo a la conexión GitHub de ChatGPT y se confirmó de forma independiente la privacidad, las referencias, los commits y los árboles publicados.
+
+Commit de publicación verificado: `5b545f9953ea6da5fc5369a7af9e6a65d8bc0973`. Los 99 archivos publicados coincidían exactamente con el árbol local de ese commit, incluidos sus SHA y modos. Los 47 commits originales están presentes en el historial remoto. Este documento se actualiza en un commit posterior que conserva ese historial.
+
+La [CI de GitHub Actions](https://github.com/MatiasEzr/taskly/actions/runs/38303335287) terminó en **SUCCESS** para ese commit:
+
+| Job | Resultado |
+| --- | --- |
+| Backend / Maven verify | SUCCESS |
+| Frontend / build and lint | SUCCESS |
+
+El bloqueo de red de la terminal de ChatGPT se resolvió operativamente mediante la publicación desde Windows. No quedan pendientes la creación, el push, la privacidad, la integridad remota ni la primera CI.
 
 ## Orígenes revisados
 
@@ -67,16 +78,14 @@ No se modificaron la lógica de negocio, dependencias, lockfile, configuración 
 
 La advertencia de lint corresponde a `react-hooks/exhaustive-deps` en `HolidaysPanel.jsx`: falta `loadHolidays` en las dependencias del efecto. Se conservó porque corregirla implicaría alterar React fuera de la adaptación de rutas.
 
-Maven usó el `application-test.properties` existente mediante `-Dspring.config.additional-location=classpath:application-test.properties`, con H2 y valores simulados. Este entorno necesitó un proxy y un truststore de sistema para descargar dependencias. También hubo una limitación de adjuntar agentes a la JVM: se cargó el JAR existente de Byte Buddy al iniciar la JVM de pruebas mediante `-DargLine=-javaagent:...`. Estas adaptaciones se hicieron fuera del repositorio y no cambian el código ni desactivan tests. La CI contiene el comando portable y deberá verificarse una vez publicado el repositorio.
+Maven usó el `application-test.properties` existente mediante `-Dspring.config.additional-location=classpath:application-test.properties`, con H2 y valores simulados. Este entorno necesitó un proxy y un truststore de sistema para descargar dependencias. También hubo una limitación de adjuntar agentes a la JVM: se cargó el JAR existente de Byte Buddy al iniciar la JVM de pruebas mediante `-DargLine=-javaagent:...`. Estas adaptaciones se hicieron fuera del repositorio y no cambian el código ni desactivan tests. La CI contiene el comando portable y también pasó en los runners de GitHub, sin los ajustes exclusivos de este entorno.
 
 El escaneo no encontró credenciales; no constituye una garantía absoluta de ausencia de secretos. Las configuraciones revisadas usan variables de entorno y valores simulados en pruebas. No se incorporaron archivos privados, certificados ni credenciales de GitHub al monorepo.
 
-## Pendientes externos
+## Uso después de la migración
 
-1. Ejecutar `Publicar-Taskly.ps1` desde el ZIP extraído, en un entorno con acceso a GitHub, Git y GitHub CLI. El script solicita autenticación si hace falta y comprueba que la cuenta sea `MatiasEzr`.
-2. Crear `MatiasEzr/taskly` privado y vacío; verificar la privacidad antes del push.
-3. Publicar `main`, `source/backend/main`, `source/frontend/main` y `backend/v1.0`, sin force push.
-4. Verificar las referencias remotas, clonar el destino y ejecutar `scripts/verify-migration.py`.
-5. Consultar la primera ejecución de CI y actualizar este estado con la evidencia de publicación.
+Continuar el desarrollo en `MatiasEzr/taskly`. Los repositorios originales `MatiasEzr/taskly-api` y `MatiasEzr/taskly-frontend` permanecen intactos; no es necesario eliminarlos para usar el monorepo. Se recomienda conservarlos como respaldo y referencia. Si se desea archivarlos más adelante para dejarlos en modo lectura, esa será una acción separada que requiere autorización del usuario.
+
+La advertencia previa del lint en `HolidaysPanel.jsx` queda documentada arriba. No bloqueó la compilación ni la CI y no se alteró la lógica de React para eliminarla.
 
 No se eliminaron ni archivaron repositorios, no se desplegó ninguna aplicación y no se modificó LLP Web.
